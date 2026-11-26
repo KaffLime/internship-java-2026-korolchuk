@@ -1,16 +1,20 @@
 package com.example.internshipjava2026korolchuk.service;
 
+import com.example.internshipjava2026korolchuk.dto.NotificationRequestDto;
+import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
 import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
 import com.example.internshipjava2026korolchuk.actuator.RequestsDurationSummaryMetric;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
+import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.Department;
 import com.example.internshipjava2026korolchuk.entity.Employee;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
 import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.exception.CannotUpdateTravelRequestWithStatusException;
 import com.example.internshipjava2026korolchuk.exception.NotValidDtoException;
+import com.example.internshipjava2026korolchuk.feign.NotificationServiceClient;
 import com.example.internshipjava2026korolchuk.mapper.TravelRequestMapper;
 import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
 import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
@@ -20,12 +24,18 @@ import com.example.starter.logging.Logginable;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TravelRequestService {
@@ -37,6 +47,7 @@ public class TravelRequestService {
     private final RequestHistoryService requestHistoryService;
     private final RejectedRequestsCounterMetric rejectedRequestsCounterMetric;
     private final RequestsDurationSummaryMetric requestsDurationSummaryMetric;
+    private final NotificationServiceClient notificationServiceClient;
 
     @PostConstruct
     public void initializeRejectedRequestsCounterMetric() {
@@ -111,6 +122,17 @@ public class TravelRequestService {
 
         TravelRequest savedTravelRequest = travelRequestRepository.save(travelRequest);
         requestHistoryService.createHistoryRecord(travelRequest, oldStatus);
+
+        NotificationRequestDto dto = new NotificationRequestDto(
+                travelRequest.getId(),
+                oldStatus,
+                newStatus,
+                LocalDateTime.now(),
+                TransferChannel.KAFKA
+        );
+
+        NotificationResponseDto response = notificationServiceClient.notificateStatusChange(dto);
+        log.info("Notification service returned dto with id: {}", response.id());
 
         if (newStatus == TravelRequestStatus.REJECTED) {
             rejectedRequestsCounterMetric.increment();
