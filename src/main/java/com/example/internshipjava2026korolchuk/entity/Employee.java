@@ -35,7 +35,7 @@ public class Employee {
     @NotNull
     String fullName;
 
-    @Column(name = "email")
+    @Column(name = "email", unique = true)
     @Email
     String email;
 
