@@ -4,6 +4,10 @@ spring.jpa.properties.hibernate.format_sql=true
 logging.level.org.hibernate.SQL=DEBUG
 logging.level.org.hibernate.orm.jdbc.bind=TRACE
 
+#Логирование OpenFeign
+logging.level.com.example.internshipjava2026korolchuk.feign.NotificationServiceClient=DEBUG
+spring.cloud.openfeign.client.config.default.logger-level=FULL
+
 #Раскомментировать для теста иерархий
 #spring.liquibase.enabled=false
 #spring.jpa.hibernate.ddl-auto=create
