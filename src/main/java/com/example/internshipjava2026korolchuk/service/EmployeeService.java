@@ -3,18 +3,17 @@ package com.example.internshipjava2026korolchuk.service;
 import com.example.internshipjava2026korolchuk.dto.EmployeeCreationDto;
 import com.example.internshipjava2026korolchuk.dto.EmployeeResponseDto;
 import com.example.internshipjava2026korolchuk.dto.EmployeeUpdatingDto;
+import com.example.internshipjava2026korolchuk.entity.Department;
 import com.example.internshipjava2026korolchuk.entity.Employee;
 import com.example.internshipjava2026korolchuk.exception.CannotDeleteEntityException;
 import com.example.internshipjava2026korolchuk.exception.NotValidDtoException;
 import com.example.internshipjava2026korolchuk.mapper.EmployeeMapper;
+import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
 import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
 import com.example.internshipjava2026korolchuk.specification.EmployeeFilter;
 import com.example.starter.logging.Logginable;
-import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
-import org.apache.coyote.BadRequestException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -26,11 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
     private final TravelRequestService travelRequestService;
-
-    @PersistenceContext
-    private EntityManager entityManager;
 
     @Transactional(readOnly = true)
     @Logginable
@@ -59,8 +56,8 @@ public class EmployeeService {
             throw new NotValidDtoException("Попробуйте использовать другой email");
         }
 
-        Employee emp = employeeRepository.saveAndFlush(employeeMapper.toEntity(dto));
-        entityManager.refresh(emp);
+        Employee emp = employeeRepository.save(employeeMapper.toEntity(dto));
+        fillEmployeeConnections(emp);
 
         return employeeMapper.toDto(emp);
     }
@@ -77,8 +74,8 @@ public class EmployeeService {
 
         employeeMapper.updateEmployeeFromDto(dto, employee);
 
-        Employee emp = employeeRepository.saveAndFlush(employee);
-        entityManager.refresh(emp);
+        Employee emp = employeeRepository.save(employee);
+        fillEmployeeConnections(emp);
 
         return employeeMapper.toDto(emp);
     }
@@ -101,5 +98,14 @@ public class EmployeeService {
     @Logginable
     public long countInDepartment(Long id) {
         return employeeRepository.countByDepartmentId(id);
+    }
+
+    private void fillEmployeeConnections(Employee emp) {
+        Long depId = emp.getDepartment().getId();
+
+        Department dep = departmentRepository.findById(depId)
+                .orElseThrow(() -> new EntityNotFoundException("Отдел с id '" + depId + "' не найден"));
+
+        emp.setDepartment(dep);
     }
 }

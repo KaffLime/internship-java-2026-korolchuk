@@ -1,22 +1,24 @@
 package com.example.internshipjava2026korolchuk.service;
 
+import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
+import com.example.internshipjava2026korolchuk.actuator.RequestsDurationSummaryMetric;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
+import com.example.internshipjava2026korolchuk.entity.Department;
+import com.example.internshipjava2026korolchuk.entity.Employee;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
 import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.exception.CannotUpdateTravelRequestWithStatusException;
 import com.example.internshipjava2026korolchuk.exception.NotValidDtoException;
 import com.example.internshipjava2026korolchuk.mapper.TravelRequestMapper;
+import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
+import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
 import com.example.internshipjava2026korolchuk.repository.TravelRequestRepository;
 import com.example.internshipjava2026korolchuk.specification.TravelRequestFilter;
 import com.example.starter.logging.Logginable;
-import io.micrometer.core.instrument.DistributionSummary;
-import io.micrometer.core.instrument.Metrics;
 import jakarta.annotation.PostConstruct;
-import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,32 +26,22 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.temporal.ChronoUnit;
-import java.util.concurrent.atomic.AtomicLong;
-
 @Service
 @RequiredArgsConstructor
 public class TravelRequestService {
 
     private final TravelRequestRepository travelRequestRepository;
+    private final DepartmentRepository departmentRepository;
+    private final EmployeeRepository employeeRepository;
     private final TravelRequestMapper travelRequestMapper;
     private final RequestHistoryService requestHistoryService;
-
-    private AtomicLong rejectedRequestsCounter;
-    private final DistributionSummary requestsDurationSummary = DistributionSummary
-            .builder("requests.duration")
-            .description("Продолжительность командировок")
-            .baseUnit("дни")
-            .register(Metrics.globalRegistry);
-
-    @PersistenceContext
-    private EntityManager entityManager;
+    private final RejectedRequestsCounterMetric rejectedRequestsCounterMetric;
+    private final RequestsDurationSummaryMetric requestsDurationSummaryMetric;
 
     @PostConstruct
-    public void registerRejectedRequestsMetric() {
+    public void initializeRejectedRequestsCounterMetric() {
         long count = travelRequestRepository.countByStatus(TravelRequestStatus.REJECTED);
-        rejectedRequestsCounter = new AtomicLong(count);
-        Metrics.gauge("requests.rejected.currently", rejectedRequestsCounter);
+        rejectedRequestsCounterMetric.set(count);
     }
 
     @Transactional(readOnly = true)
@@ -75,10 +67,10 @@ public class TravelRequestService {
             throw new NotValidDtoException("Заявка не может существовать без отдела или сотрудника");
         }
 
-        TravelRequest tr = travelRequestRepository.saveAndFlush(travelRequestMapper.toEntity(dto));
-        entityManager.refresh(tr);
+        TravelRequest tr = travelRequestRepository.save(travelRequestMapper.toEntity(dto));
+        fillTravelRequestConnections(tr);
 
-        requestsDurationSummary.record(ChronoUnit.DAYS.between(tr.getStartDate(), tr.getEndDate()) + 1);
+        requestsDurationSummaryMetric.record(tr.getStartDate(), tr.getEndDate());
 
         return travelRequestMapper.toDto(tr);
     }
@@ -98,8 +90,8 @@ public class TravelRequestService {
 
         travelRequestMapper.updateTravelRequestFromDto(dto, travelRequest);
 
-        TravelRequest tr = travelRequestRepository.saveAndFlush(travelRequest);
-        entityManager.refresh(tr);
+        TravelRequest tr = travelRequestRepository.save(travelRequest);
+        fillTravelRequestConnections(tr);
 
         return travelRequestMapper.toDto(tr);
     }
@@ -121,11 +113,9 @@ public class TravelRequestService {
         requestHistoryService.createHistoryRecord(travelRequest, oldStatus);
 
         if (newStatus == TravelRequestStatus.REJECTED) {
-            rejectedRequestsCounter.incrementAndGet();
+            rejectedRequestsCounterMetric.increment();
         } else if (oldStatus == TravelRequestStatus.REJECTED) {
-            if (rejectedRequestsCounter.get() > 0) {
-                rejectedRequestsCounter.decrementAndGet();
-            }
+            rejectedRequestsCounterMetric.decrementIfPositive();
         }
 
         return travelRequestMapper.toDto(savedTravelRequest);
@@ -150,5 +140,18 @@ public class TravelRequestService {
     @Logginable
     public long countByDepartment(Long id) {
         return travelRequestRepository.countByDepartmentId(id);
+    }
+
+    private void fillTravelRequestConnections(TravelRequest tr) {
+        Long depId = tr.getDepartment().getId();
+        Long empId = tr.getEmployee().getId();
+
+        Department dep = departmentRepository.findById(depId)
+                .orElseThrow(() -> new EntityNotFoundException("Отдел с id '" + depId + "' не найден"));
+        Employee emp = employeeRepository.findById(empId)
+                .orElseThrow(() -> new EntityNotFoundException("Сотрудник с id '" + empId + "' не найден"));
+
+        tr.setDepartment(dep);
+        tr.setEmployee(emp);
     }
 }

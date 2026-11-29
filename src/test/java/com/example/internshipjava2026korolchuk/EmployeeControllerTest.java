@@ -52,7 +52,7 @@ public class EmployeeControllerTest extends BaseIntegrationTest {
         });
 
         assertNotNull(emps);
-        assertEquals(3, page.path("totalElements").asLong());
+        assertEquals(3, emps.size());
         assertTrue(emps.stream().anyMatch(x -> x.id() == -1L));
         assertTrue(emps.stream().anyMatch(x -> x.email().equals("artem@mail.ru")));
     }
