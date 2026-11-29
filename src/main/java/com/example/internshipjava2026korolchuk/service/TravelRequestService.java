@@ -78,6 +78,12 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
+    public Page<NotificationResponseDto> getTravelRequestHistoryById(Long id, Pageable pageable) {
+        return notificationServiceClient.getTravelRequestHistory(id, pageable);
+    }
+
+    @Transactional
+    @Logginable
     public TravelRequestResponseDto createTravelRequest(TravelRequestCreationDto dto) {
         if (dto.departmentId() == null || dto.employeeId() == null) {
             throw new NotValidDtoException("Заявка не может существовать без отдела или сотрудника");
