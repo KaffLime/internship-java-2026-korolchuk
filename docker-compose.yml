@@ -15,6 +15,25 @@ services:
       retries: 5
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      shared_net:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,test
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/BusinessTrips
+      NOTIFICATION_SERVICE_URL: http://notification-service:8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      shared_net:
 
 volumes:
   pgdata:
+
+networks:
+  shared_net:
+    name: project_network
