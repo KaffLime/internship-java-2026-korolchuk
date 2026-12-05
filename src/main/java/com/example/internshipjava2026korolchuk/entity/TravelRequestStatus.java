@@ -1,17 +1,15 @@
 package com.example.internshipjava2026korolchuk.entity;
 
-import com.fasterxml.jackson.annotation.JsonValue;
-
 public enum TravelRequestStatus {
     DRAFT,
     SUBMITTED,
     APPROVED,
-    REJECTED,
-    CANCELLED;
+    REJECTED;
 
-    @JsonValue
-    @Override
-    public String toString() {
-        return name().toUpperCase();
+    public static class Names {
+        public static final String DRAFT = "DRAFT";
+        public static final String SUBMITTED = "SUBMITTED";
+        public static final String APPROVED = "APPROVED";
+        public static final String REJECTED = "REJECTED";
     }
 }
