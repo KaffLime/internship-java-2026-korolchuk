@@ -4,6 +4,7 @@ import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
+import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.service.TravelRequestService;
 import com.example.internshipjava2026korolchuk.specification.TravelRequestFilter;
@@ -74,10 +75,12 @@ public class TravelRequestController {
 
     @Tag(name = "Update")
     @Operation(summary = "Update specific travel request status by id")
-    @PatchMapping(value = "/{id}/change-status", produces = MediaType.APPLICATION_JSON_VALUE)
-    public TravelRequestResponseDto updateTravelRequestStatus(@PathVariable Long id,
-                                                              @RequestParam TravelRequestStatus status) {
-        return travelRequestService.updateTravelRequestStatus(id, status);
+    @PatchMapping(value = "/{id}/status", produces = MediaType.APPLICATION_JSON_VALUE)
+    public TravelRequestResponseDto updateTravelRequestStatus(
+            @PathVariable Long id,
+            @RequestParam TravelRequestStatus status,
+            @RequestParam(required = false, defaultValue = TransferChannel.Names.KAFKA) TransferChannel channel) {
+        return travelRequestService.updateTravelRequestStatus(id, status, channel);
     }
 
     @Tag(name = "Delete")

@@ -1,17 +1,18 @@
 package com.example.internshipjava2026korolchuk.service;
 
+import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
 import com.example.internshipjava2026korolchuk.dto.NotificationRequestDto;
 import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
-import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
-import com.example.internshipjava2026korolchuk.actuator.RequestsDurationSummaryMetric;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
-import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.Department;
 import com.example.internshipjava2026korolchuk.entity.Employee;
+import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
 import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.event.StatusChangedEvent;
+import com.example.internshipjava2026korolchuk.event.TravelRequestCreatedEvent;
 import com.example.internshipjava2026korolchuk.exception.CannotUpdateTravelRequestWithStatusException;
 import com.example.internshipjava2026korolchuk.exception.NotValidDtoException;
 import com.example.internshipjava2026korolchuk.feign.NotificationServiceClient;
@@ -25,6 +26,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -44,8 +46,8 @@ public class TravelRequestService {
     private final TravelRequestMapper travelRequestMapper;
     private final RequestHistoryService requestHistoryService;
     private final RejectedRequestsCounterMetric rejectedRequestsCounterMetric;
-    private final RequestsDurationSummaryMetric requestsDurationSummaryMetric;
     private final NotificationServiceClient notificationServiceClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     @PostConstruct
     public void initializeRejectedRequestsCounterMetric() {
@@ -85,7 +87,7 @@ public class TravelRequestService {
         TravelRequest tr = travelRequestRepository.save(travelRequestMapper.toEntity(dto));
         fillTravelRequestConnections(tr);
 
-        requestsDurationSummaryMetric.record(tr.getStartDate(), tr.getEndDate());
+        eventPublisher.publishEvent(new TravelRequestCreatedEvent(tr.getStartDate(), tr.getEndDate()));
 
         return travelRequestMapper.toDto(tr);
     }
@@ -113,7 +115,8 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
-    public TravelRequestResponseDto updateTravelRequestStatus(Long id, TravelRequestStatus newStatus) {
+    public TravelRequestResponseDto updateTravelRequestStatus(Long id, TravelRequestStatus newStatus,
+                                                              TransferChannel channel) {
         TravelRequest travelRequest = travelRequestRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Заявка с id '" + id + "' не найдена"));
 
@@ -127,22 +130,15 @@ public class TravelRequestService {
         TravelRequest savedTravelRequest = travelRequestRepository.save(travelRequest);
         requestHistoryService.createHistoryRecord(travelRequest, oldStatus);
 
-        NotificationRequestDto dto = new NotificationRequestDto(
+        NotificationRequestDto requestDto = new NotificationRequestDto(
                 travelRequest.getId(),
                 oldStatus,
                 newStatus,
                 LocalDateTime.now(),
-                TransferChannel.KAFKA
+                channel
         );
 
-        NotificationResponseDto response = notificationServiceClient.notificateStatusChange(dto);
-        log.info("Notification service returned dto with id: {}", response.id());
-
-        if (newStatus == TravelRequestStatus.REJECTED) {
-            rejectedRequestsCounterMetric.increment();
-        } else if (oldStatus == TravelRequestStatus.REJECTED) {
-            rejectedRequestsCounterMetric.decrementIfPositive();
-        }
+        eventPublisher.publishEvent(new StatusChangedEvent(requestDto));
 
         return travelRequestMapper.toDto(savedTravelRequest);
     }
