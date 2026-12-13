@@ -1,39 +1,42 @@
 package com.example.internshipjava2026korolchuk.service;
 
-import com.example.internshipjava2026korolchuk.dto.NotificationRequestDto;
-import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
 import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
-import com.example.internshipjava2026korolchuk.actuator.RequestsDurationSummaryMetric;
+import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
-import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.Department;
 import com.example.internshipjava2026korolchuk.entity.Employee;
+import com.example.internshipjava2026korolchuk.entity.OutboxEvent;
+import com.example.internshipjava2026korolchuk.entity.TransferChannel;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
 import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.event.StatusChangedEvent;
+import com.example.internshipjava2026korolchuk.event.TravelRequestCreatedEvent;
 import com.example.internshipjava2026korolchuk.exception.CannotUpdateTravelRequestWithStatusException;
 import com.example.internshipjava2026korolchuk.exception.NotValidDtoException;
 import com.example.internshipjava2026korolchuk.feign.NotificationServiceClient;
 import com.example.internshipjava2026korolchuk.mapper.TravelRequestMapper;
 import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
 import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
+import com.example.internshipjava2026korolchuk.repository.OutboxEventRepository;
 import com.example.internshipjava2026korolchuk.repository.TravelRequestRepository;
 import com.example.internshipjava2026korolchuk.specification.TravelRequestFilter;
 import com.example.starter.logging.Logginable;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TravelRequestService {
@@ -44,8 +47,16 @@ public class TravelRequestService {
     private final TravelRequestMapper travelRequestMapper;
     private final RequestHistoryService requestHistoryService;
     private final RejectedRequestsCounterMetric rejectedRequestsCounterMetric;
-    private final RequestsDurationSummaryMetric requestsDurationSummaryMetric;
     private final NotificationServiceClient notificationServiceClient;
+    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxEventRepository outboxEventRepository;
+    private final JsonMapper jsonMapper;
+
+    @Value("${app.kafka.topics.status-changed}")
+    private String statusChangedKafkaTopic;
+
+    @Value("${app.rabbitmq.keys.status-changed}")
+    private String statusChangedRabbitMqTopic;
 
     @PostConstruct
     public void initializeRejectedRequestsCounterMetric() {
@@ -85,7 +96,7 @@ public class TravelRequestService {
         TravelRequest tr = travelRequestRepository.save(travelRequestMapper.toEntity(dto));
         fillTravelRequestConnections(tr);
 
-        requestsDurationSummaryMetric.record(tr.getStartDate(), tr.getEndDate());
+        eventPublisher.publishEvent(new TravelRequestCreatedEvent(tr.getStartDate(), tr.getEndDate()));
 
         return travelRequestMapper.toDto(tr);
     }
@@ -113,7 +124,8 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
-    public TravelRequestResponseDto updateTravelRequestStatus(Long id, TravelRequestStatus newStatus) {
+    public TravelRequestResponseDto updateTravelRequestStatus(Long id, TravelRequestStatus newStatus,
+                                                              TransferChannel channel) {
         TravelRequest travelRequest = travelRequestRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Заявка с id '" + id + "' не найдена"));
 
@@ -127,22 +139,27 @@ public class TravelRequestService {
         TravelRequest savedTravelRequest = travelRequestRepository.save(travelRequest);
         requestHistoryService.createHistoryRecord(travelRequest, oldStatus);
 
-        NotificationRequestDto dto = new NotificationRequestDto(
+        StatusChangedEvent statusChangedEvent = new StatusChangedEvent(
                 travelRequest.getId(),
                 oldStatus,
                 newStatus,
                 LocalDateTime.now(),
-                TransferChannel.KAFKA
+                channel
         );
 
-        NotificationResponseDto response = notificationServiceClient.notificateStatusChange(dto);
-        log.info("Notification service returned dto with id: {}", response.id());
+        OutboxEvent outboxEvent = new OutboxEvent();
+        outboxEvent.setPayload(jsonMapper.writeValueAsString(statusChangedEvent));
+        outboxEvent.setChannel(channel);
+        outboxEvent.setRoutingKey(travelRequest.getId().toString());
 
-        if (newStatus == TravelRequestStatus.REJECTED) {
-            rejectedRequestsCounterMetric.increment();
-        } else if (oldStatus == TravelRequestStatus.REJECTED) {
-            rejectedRequestsCounterMetric.decrementIfPositive();
+        if (channel == TransferChannel.KAFKA) {
+            outboxEvent.setTopic(statusChangedKafkaTopic);
+        } else if (channel == TransferChannel.RABBIT_MQ) {
+            outboxEvent.setTopic(statusChangedRabbitMqTopic);
         }
+
+        outboxEventRepository.save(outboxEvent);
+        eventPublisher.publishEvent(statusChangedEvent);
 
         return travelRequestMapper.toDto(savedTravelRequest);
     }

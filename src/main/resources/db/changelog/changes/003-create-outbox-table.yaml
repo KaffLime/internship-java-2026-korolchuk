@@ -1,0 +1,71 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-outbox-table
+      author: artem
+      changes:
+        - createTable:
+            tableName: outbox_events
+            remarks: внешние сообщения
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_outbox_events
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: channel
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: topic
+                  type: varchar(150)
+              - column:
+                  name: routing_key
+                  type: varchar(150)
+              - column:
+                  name: event_key
+                  type: uuid
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: retry_count
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: retry_after
+                  type: timestamp
+                  defaultValueComputed: NOW()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  defaultValueComputed: NOW()
+                  constraints:
+                    nullable: false
+
+        - createIndex:
+            indexName: idx_outbox_events_event_key
+            tableName: outbox_events
+            unique: true
+            columns:
+              - column:
+                  name: event_key
