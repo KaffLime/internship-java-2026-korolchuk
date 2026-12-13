@@ -147,4 +147,17 @@ public class GlobalExceptionHandler {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(exDto);
     }
+
+    @ExceptionHandler(Error.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ResponseEntity<ExceptionDto> handleError(Error er) {
+        Exception ex = new RuntimeException();
+        ExceptionDto exDto = new ExceptionDto(ex, "Непредвиденная ошибка");
+        exDto.setMessage(er.getMessage());
+
+        return ResponseEntity
+                .internalServerError()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(exDto);
+    }
 }

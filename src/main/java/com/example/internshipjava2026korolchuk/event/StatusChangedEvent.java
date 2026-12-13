@@ -1,7 +1,15 @@
 package com.example.internshipjava2026korolchuk.event;
 
-import com.example.internshipjava2026korolchuk.dto.NotificationRequestDto;
+import com.example.internshipjava2026korolchuk.entity.TransferChannel;
+import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 
-public record StatusChangedEvent(NotificationRequestDto requestDto) {
+import java.time.LocalDateTime;
 
+public record StatusChangedEvent(
+        Long travelRequestId,
+        TravelRequestStatus oldStatus,
+        TravelRequestStatus newStatus,
+        LocalDateTime notificationSentAt,
+        TransferChannel channel
+) {
 }
