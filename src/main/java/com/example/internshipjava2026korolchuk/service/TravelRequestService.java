@@ -21,6 +21,7 @@ import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
 import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
 import com.example.internshipjava2026korolchuk.repository.OutboxEventRepository;
 import com.example.internshipjava2026korolchuk.repository.TravelRequestRepository;
+import com.example.internshipjava2026korolchuk.security.SecurityUtils;
 import com.example.internshipjava2026korolchuk.specification.TravelRequestFilter;
 import com.example.starter.logging.Logginable;
 import jakarta.annotation.PostConstruct;
@@ -31,6 +32,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,6 +53,7 @@ public class TravelRequestService {
     private final ApplicationEventPublisher eventPublisher;
     private final OutboxEventRepository outboxEventRepository;
     private final JsonMapper jsonMapper;
+    private final UserDataService userDataService;
 
     @Value("${app.kafka.topics.status-changed}")
     private String statusChangedKafkaTopic;
@@ -88,9 +91,15 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
-    public TravelRequestResponseDto createTravelRequest(TravelRequestCreationDto dto) {
+    public TravelRequestResponseDto createTravelRequest(TravelRequestCreationDto dto, UserDetails userDetails) {
         if (dto.departmentId() == null || dto.employeeId() == null) {
             throw new NotValidDtoException("Заявка не может существовать без отдела или сотрудника");
+        }
+
+        Long empId = dto.employeeId();
+
+        if (!SecurityUtils.isCurrentUserAdmin(userDetails) && !userDataService.isCurrentUser(empId, userDetails)) {
+            throw new IllegalArgumentException("Только администратор может создать заявку на другого пользователя");
         }
 
         TravelRequest tr = travelRequestRepository.save(travelRequestMapper.toEntity(dto));
@@ -103,15 +112,22 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
-    public TravelRequestResponseDto updateTravelRequest(Long id, TravelRequestUpdatingDto dto) {
+    public TravelRequestResponseDto updateTravelRequest(Long id, TravelRequestUpdatingDto dto,
+                                                        UserDetails userDetails) {
         TravelRequest travelRequest = travelRequestRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Заявка с id '" + id + "' не найдена"));
 
         TravelRequestStatus status = travelRequest.getStatus();
 
-        if (status == TravelRequestStatus.APPROVED || status == TravelRequestStatus.REJECTED) {
+        if ((status == TravelRequestStatus.APPROVED || status == TravelRequestStatus.REJECTED)) {
             throw new CannotUpdateTravelRequestWithStatusException(
                     "Нельзя обновлять заявку в статусе " + status);
+        }
+
+        Long empId = travelRequest.getEmployee().getId();
+
+        if (!SecurityUtils.isCurrentUserAdmin(userDetails) && !userDataService.isCurrentUser(empId, userDetails)) {
+            throw new IllegalArgumentException("Только администратор может изменить заявку другого пользователя");
         }
 
         travelRequestMapper.updateTravelRequestFromDto(dto, travelRequest);
@@ -166,9 +182,21 @@ public class TravelRequestService {
 
     @Transactional
     @Logginable
-    public void deleteTravelRequest(Long id) {
-        travelRequestRepository.findById(id)
+    public void deleteTravelRequest(Long id, UserDetails userDetails) {
+        TravelRequest travelRequest = travelRequestRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Заявка с id '" + id + "' не найдена"));
+
+        Long empId = travelRequest.getEmployee().getId();
+
+        if (!SecurityUtils.isCurrentUserAdmin(userDetails)) {
+            if (!userDataService.isCurrentUser(empId, userDetails)) {
+                throw new IllegalArgumentException("Только администратор может удалить заявку другого пользователя");
+            }
+
+            if (travelRequest.getStatus() != TravelRequestStatus.DRAFT) {
+                throw new IllegalArgumentException("Нельзя удалить заявку, принятую на рассмотрение");
+            }
+        }
 
         travelRequestRepository.deleteById(id);
     }
