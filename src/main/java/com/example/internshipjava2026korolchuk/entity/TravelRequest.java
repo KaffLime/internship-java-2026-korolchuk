@@ -1,5 +1,6 @@
 package com.example.internshipjava2026korolchuk.entity;
 
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.validator.DateRange;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

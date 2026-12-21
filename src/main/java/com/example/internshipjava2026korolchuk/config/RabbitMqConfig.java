@@ -22,8 +22,8 @@ public class RabbitMqConfig {
     }
 
     @Bean
-    public Binding binding1(DirectExchange exchange, Queue queue,
-                            @Value("${app.rabbitmq.keys.status-changed}") String key) {
+    public Binding statusUpdatedBinding(DirectExchange exchange, Queue queue,
+                                        @Value("${app.rabbitmq.keys.status-changed}") String key) {
         return BindingBuilder.bind(queue).to(exchange).with(key);
     }
 }

@@ -1,4 +1,4 @@
-package com.example.internshipjava2026korolchuk.entity;
+package com.example.internshipjava2026korolchuk.enums;
 
 public enum TravelRequestStatus {
     DRAFT,

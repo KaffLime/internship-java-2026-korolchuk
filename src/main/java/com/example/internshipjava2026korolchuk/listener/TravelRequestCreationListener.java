@@ -1,7 +1,7 @@
 package com.example.internshipjava2026korolchuk.listener;
 
 import com.example.internshipjava2026korolchuk.actuator.RequestsDurationSummaryMetric;
-import com.example.internshipjava2026korolchuk.event.TravelRequestCreatedEvent;
+import com.example.internshipjava2026korolchuk.dto.TravelRequestCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

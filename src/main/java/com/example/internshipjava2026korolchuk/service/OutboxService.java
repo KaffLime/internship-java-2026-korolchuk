@@ -1,64 +1,81 @@
 package com.example.internshipjava2026korolchuk.service;
 
 import com.example.internshipjava2026korolchuk.entity.OutboxEvent;
-import com.example.internshipjava2026korolchuk.entity.OutboxEventStatus;
-import com.example.internshipjava2026korolchuk.entity.TransferChannel;
+import com.example.internshipjava2026korolchuk.enums.OutboxEventStatus;
+import com.example.internshipjava2026korolchuk.enums.OutboxEventType;
+import com.example.internshipjava2026korolchuk.enums.TransferChannel;
 import com.example.internshipjava2026korolchuk.repository.OutboxEventRepository;
-import com.example.internshipjava2026korolchuk.service.transfer.TransferStrategy;
-import com.example.starter.logging.Logginable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
 public class OutboxService {
 
+    private final JsonMapper jsonMapper;
+
     @Value("${app.outbox.max-retry-count}")
     private int maxRetriesCount;
-    private final List<TransferStrategy> transferStrategies;
     private final OutboxEventRepository outboxEventRepository;
 
-    public void send(OutboxEvent event) {
-        TransferChannel chosenStrategy = event.getChannel();
+    @Transactional
+    public List<OutboxEvent> findEventsReadyForProcess() {
+        List<OutboxEvent> events = outboxEventRepository.findReadyForProcess(
+                List.of(OutboxEventStatus.NEW.name(), OutboxEventStatus.IN_PROCESS.name()),
+                Instant.now(),
+                20,
+                Instant.now().minusSeconds(120L)
+        );
 
-        TransferStrategy strategy = transferStrategies.stream()
-                .filter(x -> x.getType() == chosenStrategy)
-                .findFirst()
-                .orElseThrow();
+        events.forEach(event -> {
+            if (event.getStatus() != OutboxEventStatus.IN_PROCESS) {
+                event.setStatus(OutboxEventStatus.IN_PROCESS);
+                event.setLockedAt(Instant.now());
+                outboxEventRepository.save(event);
+            }
+        });
 
-        strategy.send(event);
+        return events;
     }
 
     @Transactional
-    @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.SECONDS)
-    @Logginable
-    public void sendOutbox() {
-        List<OutboxEvent> events = outboxEventRepository.findReadyForProcess(
-                List.of(OutboxEventStatus.NEW), Instant.now(), 20
-        );
+    public void deleteSuccessEvents(List<Long> eventIds) {
+        outboxEventRepository.deleteAllByIdInBatch(eventIds);
+    }
 
+    @Transactional
+    public void processFailedEvents(List<OutboxEvent> events) {
         for (OutboxEvent event : events) {
-            try {
-                send(event);
-                outboxEventRepository.delete(event);
-            } catch (IllegalStateException ex) {
-                event.setRetryCount(event.getRetryCount() + 1);
+            event.setRetryCount(event.getRetryCount() + 1);
 
-                if (event.getRetryCount() >= maxRetriesCount) {
-                    event.setStatus(OutboxEventStatus.FAILED);
-                } else {
-                    event.setRetryAfter(Instant.now().plusSeconds(10L * event.getRetryCount()));
-                }
-
-                outboxEventRepository.save(event);
+            if (event.getRetryCount() >= maxRetriesCount) {
+                event.setStatus(OutboxEventStatus.FAILED);
+            } else {
+                event.setRetryAfter(Instant.now().plusSeconds(10L * event.getRetryCount()));
             }
+
+            outboxEventRepository.save(event);
         }
+    }
+
+    public void publishOutboxEvent(Object event, TransferChannel channel, String routingKey, OutboxEventType eventType) {
+        OutboxEvent outboxEvent = new OutboxEvent();
+
+        outboxEvent.setPayload(jsonMapper.writeValueAsString(event));
+        outboxEvent.setChannel(channel);
+
+        if (!routingKey.isBlank()) {
+            outboxEvent.setRoutingKey(routingKey);
+        }
+
+        outboxEvent.setEventType(eventType);
+
+        outboxEventRepository.save(outboxEvent);
     }
 }

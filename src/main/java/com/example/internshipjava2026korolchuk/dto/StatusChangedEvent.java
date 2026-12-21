@@ -1,7 +1,7 @@
-package com.example.internshipjava2026korolchuk.event;
+package com.example.internshipjava2026korolchuk.dto;
 
-import com.example.internshipjava2026korolchuk.entity.TransferChannel;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TransferChannel;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 
 import java.time.LocalDateTime;
 

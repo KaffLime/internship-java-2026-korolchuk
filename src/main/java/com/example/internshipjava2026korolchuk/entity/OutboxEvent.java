@@ -1,5 +1,8 @@
 package com.example.internshipjava2026korolchuk.entity;
 
+import com.example.internshipjava2026korolchuk.enums.OutboxEventStatus;
+import com.example.internshipjava2026korolchuk.enums.OutboxEventType;
+import com.example.internshipjava2026korolchuk.enums.TransferChannel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,7 +16,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -31,15 +36,13 @@ public class OutboxEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload")
     String payload;
 
     @Column(name = "channel")
     @Enumerated(EnumType.STRING)
     TransferChannel channel;
-
-    @Column(name = "topic")
-    String topic;
 
     @Column(name = "routing_key")
     String routingKey;
@@ -55,11 +58,17 @@ public class OutboxEvent {
     @Column(name = "retry_after")
     Instant retryAfter = Instant.now();
 
-    @Column(name = "status")
+    @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
     OutboxEventStatus status = OutboxEventStatus.NEW;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false)
     @Generated(event = EventType.INSERT)
     Instant createdAt;
+
+    @Column(name = "event_type", nullable = false)
+    OutboxEventType eventType;
+
+    @Column(name = "locked_at")
+    Instant lockedAt;
 }

@@ -1,4 +1,4 @@
-package com.example.internshipjava2026korolchuk.event;
+package com.example.internshipjava2026korolchuk.dto;
 
 import java.time.LocalDate;
 

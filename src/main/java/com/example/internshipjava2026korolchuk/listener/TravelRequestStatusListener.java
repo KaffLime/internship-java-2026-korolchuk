@@ -1,8 +1,8 @@
 package com.example.internshipjava2026korolchuk.listener;
 
 import com.example.internshipjava2026korolchuk.actuator.RejectedRequestsCounterMetric;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
-import com.example.internshipjava2026korolchuk.event.StatusChangedEvent;
+import com.example.internshipjava2026korolchuk.dto.StatusChangedEvent;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

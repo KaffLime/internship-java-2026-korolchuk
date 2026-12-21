@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: update-outbox-table-add-type-and-locked_at
+      author: artem
+      changes:
+        - addColumn:
+            tableName: outbox_events
+            columns:
+              - column:
+                  name: event_type
+                  type: varchar(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: locked_at
+                  type: timestamp
+  - changeSet:
+      id: update-outbox-table-payload-type
+      author: artem
+      changes:
+        - dropColumn:
+            tableName: outbox_events
+            columns:
+              - column:
+                  name: payload
+        - addColumn:
+            tableName: outbox_events
+            columns:
+              - column:
+                  name: payload
+                  type: jsonb
+                  constraints:
+                    nullable: false

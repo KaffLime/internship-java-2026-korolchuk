@@ -1,11 +1,10 @@
 package com.example.internshipjava2026korolchuk.controller;
 
-import com.example.internshipjava2026korolchuk.dto.NotificationResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestCreationDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestResponseDto;
 import com.example.internshipjava2026korolchuk.dto.TravelRequestUpdatingDto;
-import com.example.internshipjava2026korolchuk.entity.TransferChannel;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TransferChannel;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.service.TravelRequestService;
 import com.example.internshipjava2026korolchuk.specification.TravelRequestFilter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,13 +47,6 @@ public class TravelRequestController {
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public TravelRequestResponseDto getTravelRequestById(@PathVariable Long id) {
         return travelRequestService.getTravelRequestById(id);
-    }
-
-    @Tag(name = "Get")
-    @Operation(summary = "Get history records by travel request id")
-    @GetMapping(value = "/{id}/history", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Page<NotificationResponseDto> getTravelRequestHistoryById(@PathVariable Long id, Pageable pageable) {
-        return travelRequestService.getTravelRequestHistoryById(id, pageable);
     }
 
     @Tag(name = "Create")
