@@ -3,7 +3,7 @@ package com.example.internshipjava2026korolchuk.service;
 import com.example.internshipjava2026korolchuk.dto.RequestHistoryResponseDto;
 import com.example.internshipjava2026korolchuk.entity.RequestHistory;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.mapper.RequestHistoryMapper;
 import com.example.internshipjava2026korolchuk.repository.RequestHistoryRepository;
 import com.example.internshipjava2026korolchuk.specification.RequestHistoryFilter;

@@ -4,7 +4,7 @@ import com.example.internshipjava2026korolchuk.dao.criteria.TravelRequestCriteri
 import com.example.internshipjava2026korolchuk.entity.Department;
 import com.example.internshipjava2026korolchuk.entity.Employee;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.repository.DepartmentRepository;
 import com.example.internshipjava2026korolchuk.repository.EmployeeRepository;
 import com.example.internshipjava2026korolchuk.repository.TravelRequestRepository;

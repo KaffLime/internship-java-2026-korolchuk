@@ -2,7 +2,7 @@ package com.example.internshipjava2026korolchuk.specification;
 
 import com.example.internshipjava2026korolchuk.entity.RequestHistory;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.validator.DateRange;
 import lombok.Builder;
 import lombok.Getter;

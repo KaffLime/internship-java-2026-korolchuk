@@ -1,7 +1,7 @@
 package com.example.internshipjava2026korolchuk;
 
 import com.example.internshipjava2026korolchuk.dto.RequestHistoryResponseDto;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;

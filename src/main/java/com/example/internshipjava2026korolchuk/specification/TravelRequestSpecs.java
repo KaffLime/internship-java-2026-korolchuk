@@ -5,8 +5,8 @@ import com.example.internshipjava2026korolchuk.entity.Department_;
 import com.example.internshipjava2026korolchuk.entity.Employee;
 import com.example.internshipjava2026korolchuk.entity.Employee_;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest_;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;

@@ -42,7 +42,7 @@ public class EmployeeService {
     @Logginable
     public EmployeeResponseDto getEmployeeById(Long id) {
         return employeeMapper.toDto(employeeRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Пользователь с id '" + id + "' не найден")));
+                .orElseThrow(() -> new EntityNotFoundException("Сотрудник с id '" + id + "' не найден")));
     }
 
     @Transactional
@@ -66,7 +66,7 @@ public class EmployeeService {
     @Logginable
     public EmployeeResponseDto updateEmployee(Long id, EmployeeUpdatingDto dto) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Пользователь с id '" + id + "' не найден"));
+                .orElseThrow(() -> new EntityNotFoundException("Сотрудник с id '" + id + "' не найден"));
 
         if (dto.email() != null && employeeRepository.existsByEmail(dto.email())) {
             throw new NotValidDtoException("Попробуйте использовать другой email");
@@ -84,7 +84,7 @@ public class EmployeeService {
     @Logginable
     public void deleteEmployee(Long id) {
         employeeRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Пользователь с id '" + id + "' не найден"));
+                .orElseThrow(() -> new EntityNotFoundException("Сотрудник с id '" + id + "' не найден"));
 
         if (travelRequestService.countByEmployee(id) > 0) {
             throw new CannotDeleteEntityException("Удалить сотрудника с id '"
