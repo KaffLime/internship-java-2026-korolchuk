@@ -1,6 +1,6 @@
 package com.example.internshipjava2026korolchuk.dto;
 
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.validator.DateRange;
 
 import java.math.BigDecimal;

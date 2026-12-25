@@ -3,8 +3,8 @@ package com.example.internshipjava2026korolchuk.specification;
 import com.example.internshipjava2026korolchuk.entity.RequestHistory;
 import com.example.internshipjava2026korolchuk.entity.RequestHistory_;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest;
-import com.example.internshipjava2026korolchuk.entity.TravelRequestStatus;
 import com.example.internshipjava2026korolchuk.entity.TravelRequest_;
+import com.example.internshipjava2026korolchuk.enums.TravelRequestStatus;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;

@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: change-user-table-foreign-key-constraint
+      author: artem
+      changes:
+        - dropForeignKeyConstraint:
+            baseTableName: users_data
+            constraintName: fk_users_data_employee_id_employees
+        - addForeignKeyConstraint:
+            baseTableName: users_data
+            baseColumnNames: employee_id
+            referencedTableName: employees
+            referencedColumnNames: id
+            constraintName: fk_users_data_employee_id_employees
+            onDelete: CASCADE
+            onUpdate: RESTRICT

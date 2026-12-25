@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -144,6 +145,52 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .badRequest()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(exDto);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ResponseEntity<ExceptionDto> handleBadCredentialsException(BadCredentialsException ex) {
+        ExceptionDto exDto = new ExceptionDto(ex, "Неправильно введены данные");
+
+        return ResponseEntity
+                .status(401)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(exDto);
+    }
+
+    @ExceptionHandler(TokenException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ResponseEntity<ExceptionDto> handleTokenException(TokenException ex) {
+        ExceptionDto exDto = new ExceptionDto(ex, "Неправильно введены данные");
+
+        return ResponseEntity
+                .status(401)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(exDto);
+    }
+
+    @ExceptionHandler(UserAlreadyExistsException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ResponseEntity<ExceptionDto> handleUserAlreadyExistsException(UserAlreadyExistsException ex) {
+        ExceptionDto exDto = new ExceptionDto(ex, "Пользователь уже существует");
+
+        return ResponseEntity
+                .status(409)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(exDto);
+    }
+
+    @ExceptionHandler(Error.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ResponseEntity<ExceptionDto> handleError(Error er) {
+        Exception ex = new RuntimeException();
+        ExceptionDto exDto = new ExceptionDto(ex, "Непредвиденная ошибка");
+        exDto.setMessage(er.getMessage());
+
+        return ResponseEntity
+                .internalServerError()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(exDto);
     }
